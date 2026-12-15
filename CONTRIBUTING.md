@@ -1,0 +1,2 @@
+# Contributing / Вклад
+Read AGENTS.md, ROADMAP and accepted ADRs. Use small reviewed slices, conventional commits and tests. Discuss contract/architecture changes in ADR; document both languages for core user-facing changes. Use synthetic fixtures only. Do not claim incomplete work as done. Run foundation checks and service tests where present. No publishing or production deployment without owner approval.

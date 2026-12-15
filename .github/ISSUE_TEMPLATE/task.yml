@@ -1,0 +1,13 @@
+name: Engineering task
+description: Define a small verifiable slice
+body:
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Scope and acceptance criteria
+    validations:
+      required: true
+  - type: textarea
+    id: risks
+    attributes:
+      label: Dependencies, risks and tests

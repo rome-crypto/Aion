@@ -1,0 +1,3 @@
+# Быстрый старт
+
+Текущий репозиторий — foundation, приложение пока отсутствует. `python3 scripts/check-foundation.py` проверяет файлы. Скопируй `.env.example` в `.env`, замени все тестовые пароли, проверь `docker compose --env-file .env config -q`. Для БД: `docker compose up -d postgres`. Профили `events`, `jobs`, `observability` подключаются по необходимости; не запускай всё на слабом сервере без оценки ресурсов. `docker compose --profile "*" down` останавливает без удаления томов. Не используй `down -v` на реальных данных. Образы и запуск требуют проверки на Debian. Полная инструкция: [English](../QUICKSTART.md).

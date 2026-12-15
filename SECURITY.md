@@ -1,0 +1,2 @@
+# Security policy
+Pre-alpha: no supported production release. Report vulnerabilities privately to the repository owner via GitHub private contact; do not post raw conversations, keys or exploitable personal data in public issues. Never commit personal exports, credentials, dumps or .env files. See docs/THREAT_MODEL.md. Public release requires review of Git history, dependency/model licenses, authorization, deletion, backup restore and incident handling. Rotate any credentials accidentally exposed.

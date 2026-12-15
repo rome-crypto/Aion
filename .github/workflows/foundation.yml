@@ -1,0 +1,17 @@
+name: Foundation checks
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate repository artifacts
+        run: python3 scripts/check-foundation.py
+      - name: Validate Compose configuration (no services started)
+        run: |
+          cp .env.example .env
+          docker compose --env-file .env --profile events --profile jobs --profile observability config -q

@@ -1,0 +1,62 @@
+# AION Roadmap / Дорожная карта
+
+Only two statuses: [x] Сделано / Done; [ ] Не сделано / Not done. Partial work remains unchecked. Foundation files present are not runtime verification.
+
+## 0. Foundation
+- [x] Approved stack recorded; 42-section revised specification
+- [x] Initial ADRs, architecture, threat model, agent rules and custom skills
+- [x] Initial repository templates, Compose profiles, foundation validator and CI definition
+- [x] Create private GitHub repository and push initial commit
+- [ ] Verify Compose profiles on actual Debian, size CPU/RAM/disk
+- [ ] Verify CI on GitHub and OpenCode skill discovery on installed version
+- [ ] Pin supported Go/Python/Node toolchain and dependency versions with first slice
+- [ ] Define initial OpenAPI/Protobuf/event contracts and schema migration tooling
+- [ ] Establish identity boundary and secret provisioning
+
+## 1. Archive MVP
+- [ ] Streaming ChatGPT JSON/ZIP import, safety limits, raw storage
+- [ ] Multiple source accounts, tree/branches, message versions, evidence
+- [ ] Idempotent import, checkpoints and reports, import failure tests
+- [ ] FTS and archive REST/CLI, isolated roles and migrations
+- [ ] Backup and restore of archive; privacy and deletion acceptance
+
+## 2. Memory and migration MVP
+- [ ] Memory types, statuses, versions, provenance, validity timestamps
+- [ ] Review candidates, manual CRUD, source-aware export filters
+- [ ] Migration profiles, manifests/checksums, restoration checklist
+- [ ] Practical migration validation; encrypted backup and deletion tests
+
+## 3. Continuous synchronization (early priority)
+- [ ] Chromium MV3 authorized visible conversation connector
+- [ ] Offline queue, version changes, replay and coverage reports
+- [ ] Supported OpenCode and Codex session formats; checkpoint/rescan
+- [ ] Mobile manual/PWA fallback, clear native app limitations
+
+## 4. Retrieval and intelligence
+- [ ] Python service and model/provider ports, local embeddings, budgets
+- [ ] Chunking, pgvector, model versioning and indexing jobs
+- [ ] Hybrid fusion, reranking, token-budgeted context and explainability
+- [ ] RabbitMQ jobs, Kafka outbox/inbox and replay with integration tests
+
+## 5. Integrations
+- [ ] Versioned MCP stdio/HTTP, scopes and confirmation policy
+- [ ] CLI commands and integration token management
+- [ ] OpenCode/Codex verification and portable export fallback
+
+## 6. Web
+- [ ] Next.js, EN/RU i18n, dark/light, accessible mobile design
+- [ ] Dashboard, archive, memory explorer, context playground
+- [ ] Projects, education, migration center, settings
+
+## 7. Advanced memory
+- [ ] Temporal as-of queries, conflicts and version transitions
+- [ ] Graph entities/edges and bounded graph retrieval
+- [ ] Project and learning memory with evidence
+- [ ] Advanced policies, observability and operational drills
+
+## 8. Research and release
+- [ ] Synthetic 10k/100k/1M datasets; quality, latency and budget benchmarks
+- [ ] Ablation and reproducible research report
+- [ ] Full security audit, E2E/contract/load tests, SBOM, release artifacts
+- [ ] Kubernetes design and validation after Compose is stable
+- [ ] First stable release; owner approval to make repository public
