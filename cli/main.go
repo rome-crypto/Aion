@@ -18,7 +18,7 @@ func main() {
 }
 
 func run(args []string) error {
-	usage := fmt.Errorf("aion version | doctor | status | import ACCOUNT FILE | search QUERY [OFFSET] | conversations list [OFFSET] | conversations show ID | report ID | forget ACCOUNT [--confirm REVISION]")
+	usage := fmt.Errorf("aion version | doctor | status | import ACCOUNT FILE [--background] | search QUERY [OFFSET] | conversations list [OFFSET] | conversations show ID | report ID | forget ACCOUNT [--confirm REVISION]")
 	if len(args) == 0 {
 		return usage
 	}
@@ -58,7 +58,7 @@ func run(args []string) error {
 		path = "conversations/" + url.PathEscape(args[2])
 	case len(args) == 2 && args[0] == "search":
 		method, path, mime, body = "POST", "search"+page, "text/plain", strings.NewReader(args[1])
-	case len(args) == 3 && args[0] == "import":
+	case args[0] == "import" && (len(args) == 3 || len(args) == 4 && args[3] == "--background"):
 		file, err := os.Open(args[2])
 		if err != nil {
 			return fmt.Errorf("cannot open archive")
@@ -69,6 +69,9 @@ func run(args []string) error {
 			mime = "application/zip"
 		}
 		method, path = "POST", "imports?account="+url.QueryEscape(args[1])
+		if len(args) == 4 {
+			path += "&mode=background"
+		}
 	default:
 		return usage
 	}

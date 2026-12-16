@@ -201,7 +201,17 @@ def restore(args, restic, state):
             raise BackupError("deletion replay verification failed")
         # A recovered copy must never act as the authoritative source of repair
         # for the original lineage, even when it contains all known tombstones.
-        psql(container, "UPDATE ingestion.archive_identity SET id=gen_random_uuid();")
+        psql(container, """
+            BEGIN;
+            UPDATE ingestion.archive_identity SET id=gen_random_uuid();
+            DO $$ BEGIN
+                IF to_regclass('ingestion.import_tasks') IS NOT NULL THEN
+                    UPDATE ingestion.import_tasks SET generation=gen_random_uuid(),published_at=NULL,
+                        started=false,available_at=now();
+                END IF;
+            END $$;
+            COMMIT;
+        """)
         print(container, flush=True)
         verified = True
     finally:

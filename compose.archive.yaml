@@ -14,5 +14,28 @@ services:
       test: [CMD, pg_isready, -U, postgres, -d, aion]
       interval: 2s
       retries: 15
+  rabbitmq:
+    image: rabbitmq:4.2-alpine@sha256:260a1a45e055e8481ca5665bc4468e94b094200f6a58f11e3be0839adf702011
+    hostname: aion-archive-jobs
+    profiles: [jobs]
+    environment:
+      RABBITMQ_DEFAULT_USER: aion_jobs
+      RABBITMQ_DEFAULT_PASS: ${AION_RABBIT_PASSWORD:-}
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        [ "$${#RABBITMQ_DEFAULT_PASS}" -eq 64 ] || { echo "Configure AION_RABBIT_PASSWORD"; exit 1; }
+        case "$$RABBITMQ_DEFAULT_PASS" in *[!0-9a-f]*) exit 1 ;; esac
+        exec /usr/local/bin/docker-entrypoint.sh rabbitmq-server
+    ports: ['127.0.0.1:55672:5672']
+    volumes:
+      - broker:/var/lib/rabbitmq
+    healthcheck:
+      test: [CMD-SHELL, '[ -s /var/lib/rabbitmq/.erlang.cookie ] && rabbitmq-diagnostics -q check_running']
+      interval: 5s
+      timeout: 5s
+      retries: 12
 volumes:
   archive:
+  broker:

@@ -12,11 +12,13 @@ infra-stop:
 
 DC = docker compose --env-file .env.archive -f compose.archive.yaml
 GO_PKGS = ./services/ingestion/... ./cli/...
-.PHONY: init-archive db migrate build test run integration backup-integration
+.PHONY: init-archive db jobs migrate build test run integration backup-integration jobs-integration
 init-archive:
 	@umask 077; set -Ce; { echo ADMIN_PASSWORD=$$(openssl rand -hex 32); echo ARCHIVE_PASSWORD=$$(openssl rand -hex 32); echo AION_TOKEN=$$(openssl rand -hex 32); echo WORKSPACE=$$(cat /proc/sys/kernel/random/uuid); } > .env.archive
 db:
 	$(DC) up -d --wait db
+jobs:
+	$(DC) up -d --wait rabbitmq
 PSQL = $(DC) exec -T db psql -X -v ON_ERROR_STOP=1 -U postgres aion
 migrate:
 	@set -e; for migration in services/ingestion/migrations/*.sql; do \
@@ -37,6 +39,8 @@ integration: build
 	bash tests/archive.sh
 backup-integration: export AION_TEST_BACKUP = yes
 backup-integration: integration
+jobs-integration: export AION_TEST_JOBS = yes
+jobs-integration: integration
 .PHONY: audit
 audit: export GOTOOLCHAIN = go1.27.5
 audit:

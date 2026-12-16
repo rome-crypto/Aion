@@ -1,5 +1,5 @@
 openapi: 3.1.0
-info: {title: AION local archive, version: 1.1.0}
+info: {title: AION local archive, version: 1.2.0}
 servers: [{url: 'http://127.0.0.1:18084/api/v1'}]
 security: [{owner: []}]
 components:
@@ -20,14 +20,14 @@ components:
       content: {application/json: {schema: {type: array, items: {type: object}}}}
     job: &job
       description: Persistent job and import report
-      content:
+      content: &jobContent
         application/json:
           schema:
             type: object
             required: [id, state, report]
             properties:
               id: {type: string, format: uuid}
-              state: {enum: [running, completed, failed]}
+              state: {enum: [queued, running, completed, failed]}
               report: {type: [object, 'null']}
 paths:
   /health/live:
@@ -36,13 +36,23 @@ paths:
     get: {responses: {'200': {description: Archive readable}, default: *error}}
   /imports:
     post:
-      parameters: [{name: account, in: query, required: true, schema: {type: string, pattern: '^[a-zA-Z0-9_-]{1,64}$'}}]
+      parameters:
+        - {name: account, in: query, required: true, schema: {type: string, pattern: '^[a-zA-Z0-9_-]{1,64}$'}}
+        - {name: mode, in: query, schema: {type: string, enum: [background]}, description: Omit for a synchronous import}
       requestBody:
         required: true
         content:
           application/json: {schema: {type: array, items: {type: object}}}
           application/zip: {}
-      responses: {'201': *job, default: *error}
+      responses:
+        '201': *job
+        '202':
+          description: Input and background job durably accepted; poll the Location to discover the outcome
+          headers: {Location: {schema: {type: string}}}
+          content: *jobContent
+        '409': *error
+        '429': *error
+        default: *error
   /imports/{id}:
     get: {parameters: [*id], responses: {'200': *job, default: *error}}
   /imports/{id}/report:

@@ -25,6 +25,10 @@ type Archive interface {
 	Read(context.Context, string, string, int) ([]byte, error)
 }
 
+type Enqueuer interface {
+	Enqueue(context.Context, string, string, []byte, bool) (a.Job, error)
+}
+
 var UUID = regexp.MustCompile(`^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$`)
 var alias = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,64}$`)
 
@@ -41,7 +45,7 @@ func fail(w http.ResponseWriter, status int, code, id string) {
 	json.NewEncoder(w).Encode(map[string]string{"error": code, "id": id})
 }
 
-func Handler(token, eraseToken string, imp a.Importer, store Archive) http.Handler {
+func Handler(token, eraseToken string, imp a.Importer, store Archive, queue Enqueuer) http.Handler {
 	secret := sha256.Sum256([]byte("Bearer " + token))
 	eraseSecret := sha256.Sum256([]byte("Bearer " + eraseToken))
 	busy := make(chan struct{}, 1)
@@ -91,8 +95,13 @@ func Handler(token, eraseToken string, imp a.Importer, store Archive) http.Handl
 	mux.HandleFunc("POST /api/v1/imports", func(w http.ResponseWriter, r *http.Request) {
 		account := r.URL.Query().Get("account")
 		mime := r.Header.Get("Content-Type")
-		if !alias.MatchString(account) || mime != "application/json" && mime != "application/zip" {
+		mode := r.URL.Query().Get("mode")
+		if !alias.MatchString(account) || mime != "application/json" && mime != "application/zip" || mode != "" && mode != "background" {
 			fail(w, 400, "invalid_parameters", "")
+			return
+		}
+		if mode == "background" && queue == nil {
+			fail(w, 503, "background_disabled", "")
 			return
 		}
 		if r.ContentLength > a.MaxUpload {
@@ -106,10 +115,29 @@ func Handler(token, eraseToken string, imp a.Importer, store Archive) http.Handl
 			fail(w, 429, "busy", "")
 			return
 		}
-		job, err := imp.Run(r.Context(), account, w.Header().Get("X-Correlation-ID"), http.MaxBytesReader(w, r.Body, a.MaxUpload), mime == "application/zip")
+		body := http.MaxBytesReader(w, r.Body, a.MaxUpload)
+		corr := w.Header().Get("X-Correlation-ID")
+		zipped := mime == "application/zip"
+		var job a.Job
+		var err error
+		status := http.StatusCreated
+		if mode == "background" {
+			var input []byte
+			input, err = io.ReadAll(body)
+			if err == nil {
+				job, err = queue.Enqueue(r.Context(), account, corr, input, zipped)
+			}
+			status = http.StatusAccepted
+		} else {
+			job, err = imp.Run(r.Context(), account, corr, body, zipped)
+		}
 		if err != nil {
 			var size *http.MaxBytesError
 			switch {
+			case errors.Is(err, a.ErrBusy):
+				fail(w, 409, "import_in_progress", job.ID)
+			case errors.Is(err, a.ErrQueueFull):
+				fail(w, 429, "queue_full", job.ID)
 			case errors.Is(err, d.Invalid):
 				fail(w, 422, "invalid_archive", job.ID)
 			case errors.Is(err, d.TooLarge) || errors.As(err, &size):
@@ -119,7 +147,10 @@ func Handler(token, eraseToken string, imp a.Importer, store Archive) http.Handl
 			}
 			return
 		}
-		w.WriteHeader(201)
+		if status == http.StatusAccepted {
+			w.Header().Set("Location", "/api/v1/imports/"+job.ID)
+		}
+		w.WriteHeader(status)
 		json.NewEncoder(w).Encode(job)
 	})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

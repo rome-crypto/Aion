@@ -1,4 +1,5 @@
 """Synthetic local CLI → HTTP → PostgreSQL acceptance checks."""
+from contextlib import contextmanager
 import json
 import os
 import subprocess as sp
@@ -124,7 +125,8 @@ def exercise(folder):
     return cli('conversations','list')[0]['id'],api(target)['revision']
 
 
-def serve(folder, foreign=None):
+@contextmanager
+def running():
     p=sp.Popen(['bin/ingestion'],stdout=sp.PIPE,stderr=sp.STDOUT)
     try:
         for _ in range(60):
@@ -135,21 +137,24 @@ def serve(folder, foreign=None):
                 break
             except urllib.error.URLError:
                 time.sleep(.05)
-        if foreign:
-            assert not cli('conversations','list')
-            api('conversations/'+foreign[0],404)
-            api('accounts/one',404,method='DELETE',revision=foreign[1],erase=True)
         else:
-            return exercise(folder)
+            raise RuntimeError('service did not become ready')
+        yield p
     finally:
-        p.terminate()
+        if p.poll() is None:
+            p.terminate()
         logs=p.communicate(timeout=5)[0]
         assert b'canarySynthetic' not in logs and token.encode() not in logs
         assert os.environ['AION_ERASE_TOKEN'].encode() not in logs
 
 
-with tempfile.TemporaryDirectory() as tmp:
-    cid=serve(Path(tmp))
-    os.environ['WORKSPACE']=Path('/proc/sys/kernel/random/uuid').read_text().strip()
-    serve(Path(tmp),cid)
-print('Archive E2E passed')
+if __name__ == '__main__':
+    with tempfile.TemporaryDirectory() as tmp:
+        with running():
+            cid, revision = exercise(Path(tmp))
+        os.environ['WORKSPACE']=Path('/proc/sys/kernel/random/uuid').read_text().strip()
+        with running():
+            assert not cli('conversations','list')
+            api('conversations/'+cid,404)
+            api('accounts/one',404,method='DELETE',revision=revision,erase=True)
+    print('Archive E2E passed')

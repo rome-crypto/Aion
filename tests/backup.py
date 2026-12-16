@@ -28,7 +28,35 @@ class Drill:
         self.key.chmod(0o600)
         command("restic", "-r", self.repo, "--password-file", self.key, "init")
         self.old_state = (self.ledger / "state.json").read_bytes()
+        old_job, _ = self.stage_task("one")
         self.old_snapshot = self.maintenance("backup", self.source)
+        self.complete_task(old_job)
+
+    def complete_task(self, job):
+        self.query(self.source, f"""
+            BEGIN;
+            UPDATE ingestion.jobs SET state='completed' WHERE id='{job}';
+            DELETE FROM ingestion.import_tasks WHERE job='{job}';
+            COMMIT;
+        """)
+
+    def query(self, container, statement):
+        return command("docker", "exec", "-i", container, "psql", "-XqAt",
+                       "-v", "ON_ERROR_STOP=1", "-U", "postgres", "aion", input=statement)
+
+    def stage_task(self, alias):
+        result = self.query(self.source, f"""
+            WITH new_job AS (
+                INSERT INTO ingestion.jobs(account,correlation,state,background)
+                SELECT id,gen_random_uuid(),'running',true FROM ingestion.accounts
+                WHERE alias='{alias}' AND workspace_id='{os.environ["WORKSPACE"]}' RETURNING id
+            ), staged AS (
+                INSERT INTO ingestion.import_tasks(job,input,zipped,connector_version,published_at,started,attempts)
+                SELECT id,convert_to('[]','UTF8'),false,1,now(),true,1 FROM new_job RETURNING job,generation
+            )
+            SELECT job,generation FROM staged;
+        """)
+        return result.split("|")
 
     def maintenance(self, action, arg, *, ledger=None, repo=None, key=None, expected_error=None):
         args = ["python3", "scripts/archive-backup.py", "--ledger", ledger or self.ledger, action, arg]
@@ -36,7 +64,7 @@ class Drill:
             args += ["--repo", repo or self.repo, "--password-file", key or self.key]
         return command(*args, expected_error=expected_error)
 
-    def verify_restore(self, snapshot, account, conversation, job, replacement=None):
+    def verify_restore(self, snapshot, account, conversation, job, replacement=None, staged_task=None):
         container = self.maintenance("restore", snapshot)
         try:
             inspect = json.loads(command("docker", "inspect", container))[0]
@@ -62,9 +90,17 @@ class Drill:
                 expected[-1] = "1"
                 query += f"SELECT alias FROM ingestion.accounts WHERE id='{replacement}';"
                 expected.append("one")
-            output = command("docker", "exec", "-i", container, "psql", "-XAt",
-                             "-v", "ON_ERROR_STOP=1", "-U", "postgres", "aion", input=query)
+            output = self.query(container, query)
             assert output.splitlines() == expected, output
+            assert self.query(container, "SELECT count(*) FROM ingestion.import_tasks") == str(int(staged_task is not None))
+            if staged_task:
+                task, previous_generation = staged_task
+                reset = self.query(container, f"""
+                    SELECT published_at IS NULL,NOT started,generation<>'{previous_generation}',
+                           attempts,convert_from(input,'UTF8')
+                    FROM ingestion.import_tasks WHERE job='{task}';
+                """)
+                assert reset == "t|t|t|1|[]", reset
             self.maintenance("repair-ledger", container, expected_error="cannot reconcile")
         finally:
             command("docker", "stop", container)
@@ -73,11 +109,13 @@ class Drill:
         state_file = self.ledger / "state.json"
         current = json.loads(state_file.read_bytes())
         assert account in current["deletions"] and current["pending"] is False
+        staged_task = self.stage_task("two")
         new_snapshot = self.maintenance("backup", self.source)
+        self.complete_task(staged_task[0])
         command("restic", "-r", self.repo, "--password-file", self.key, "check", "--read-data")
         for _ in range(2):
             self.verify_restore(self.old_snapshot, account, conversation, job)
-        self.verify_restore(new_snapshot, account, conversation, job, replacement)
+        self.verify_restore(new_snapshot, account, conversation, job, replacement, staged_task)
 
         containers = ("docker", "ps", "-aq", "--no-trunc", "--filter",
                       "label=org.aion.archive.quarantine=true")

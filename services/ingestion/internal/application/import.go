@@ -20,6 +20,18 @@ type Job struct {
 	State  string `json:"state"`
 	Report Report `json:"report"`
 }
+
+func (r *Report) record(conversation *domain.Conversation) {
+	if conversation != nil {
+		r.Accepted++
+		return
+	}
+	r.Rejected++
+	if r.Rejected <= 50 {
+		r.InvalidRecords = append(r.InvalidRecords, r.Accepted+r.Rejected)
+	}
+}
+
 type Stream func(io.Reader, bool, func(*domain.Conversation) error) error
 type Archive interface {
 	Start(context.Context, string, string) (string, error)
@@ -42,17 +54,12 @@ func (i Importer) Run(ctx context.Context, account, correlation string, r io.Rea
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if c == nil {
-			report.Rejected++
-			if report.Rejected <= 50 {
-				report.InvalidRecords = append(report.InvalidRecords, report.Accepted+report.Rejected)
+		if c != nil {
+			if err := i.Store.Save(ctx, id, *c); err != nil {
+				return err
 			}
-			return nil
 		}
-		if err := i.Store.Save(ctx, id, *c); err != nil {
-			return err
-		}
-		report.Accepted++
+		report.record(c)
 		return nil
 	})
 	if err == nil && report.Accepted == 0 {

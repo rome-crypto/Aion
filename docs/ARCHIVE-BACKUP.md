@@ -1,8 +1,8 @@
 # Archive backup and recovery / Резервное копирование архива
 
-This runbook covers the dedicated Archive PostgreSQL 17 database after migration 003. A single `pg_dump` snapshot of the `ingestion` schema streams into encrypted Restic storage. It includes accounts, raw conversations, versions, jobs, search definitions and the ledger at snapshot time. PostgreSQL rebuilds indexes during recovery. The tools require Linux, Docker, Python 3 and Restic 0.18 (tested with 0.18.0). Run the drill with synthetic data until operational acceptance is complete.
+This runbook covers the dedicated Archive PostgreSQL 17 database after migration 003. A single `pg_dump` snapshot of the `ingestion` schema streams into encrypted Restic storage. It includes accounts, raw conversations, versions, jobs, unfinished background inputs (since migration 004), search definitions and the ledger at snapshot time. PostgreSQL rebuilds indexes during recovery. The tools require Linux, Docker, Python 3 and Restic 0.18 (tested with 0.18.0). Run the drill with synthetic data until operational acceptance is complete.
 
-Инструкция относится к отдельной PostgreSQL 17 архива после миграции 003. Согласованный `pg_dump` схемы `ingestion` передаётся потоком в зашифрованный Restic. В копии — аккаунты, исходные диалоги, версии, задания, определения индексов и журнал на момент снимка. Индексы пересоздаются при восстановлении. Нужны Linux, Docker, Python 3 и Restic 0.18 (проверен 0.18.0). До эксплуатационной приёмки используй синтетические данные.
+Инструкция относится к отдельной PostgreSQL 17 архива после миграции 003. Согласованный `pg_dump` схемы `ingestion` передаётся потоком в зашифрованный Restic. В копии — аккаунты, исходные диалоги, версии, задания, файлы незавершённых фоновых импортов (с миграции 004), определения индексов и журнал на момент снимка. Индексы пересоздаются при восстановлении. Нужны Linux, Docker, Python 3 и Restic 0.18 (проверен 0.18.0). До эксплуатационной приёмки используй синтетические данные.
 
 ## Set up once / Первичная настройка
 
