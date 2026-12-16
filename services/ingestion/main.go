@@ -26,6 +26,10 @@ func main() {
 	if eraseToken != "" && (!hex.MatchString(eraseToken) || eraseToken == token || eraseToken == pass) {
 		log.Fatal("invalid erasure credential")
 	}
+	ledgerDir := os.Getenv("AION_LEDGER_DIR")
+	if eraseToken != "" && ledgerDir == "" {
+		log.Fatal("erasure requires AION_LEDGER_DIR")
+	}
 	port := os.Getenv("AION_DB_PORT")
 	if port == "" {
 		port = "55432"
@@ -39,7 +43,7 @@ func main() {
 	}
 	defer db.Close()
 	db.SetMaxOpenConns(8)
-	store := postgres.Store{DB: db, Workspace: workspace}
+	store := postgres.Store{DB: db, Workspace: workspace, LedgerDir: ledgerDir}
 	if _, err = store.Read(context.Background(), "ready", "", 0); err != nil {
 		log.Fatal("archive not ready; check migration and credentials")
 	}

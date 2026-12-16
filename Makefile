@@ -12,7 +12,7 @@ infra-stop:
 
 DC = docker compose --env-file .env.archive -f compose.archive.yaml
 GO_PKGS = ./services/ingestion/... ./cli/...
-.PHONY: init-archive db migrate build test run integration
+.PHONY: init-archive db migrate build test run integration backup-integration
 init-archive:
 	@umask 077; set -Ce; { echo ADMIN_PASSWORD=$$(openssl rand -hex 32); echo ARCHIVE_PASSWORD=$$(openssl rand -hex 32); echo AION_TOKEN=$$(openssl rand -hex 32); echo WORKSPACE=$$(cat /proc/sys/kernel/random/uuid); } > .env.archive
 db:
@@ -35,6 +35,8 @@ run: build
 	@set -a; . ./.env.archive; unset ADMIN_PASSWORD; exec bin/ingestion
 integration: build
 	bash tests/archive.sh
+backup-integration: export AION_TEST_BACKUP = yes
+backup-integration: integration
 .PHONY: audit
 audit: export GOTOOLCHAIN = go1.27.5
 audit:

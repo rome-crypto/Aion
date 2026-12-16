@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"os"
+	"syscall"
 	"testing"
 
 	a "github.com/rome-crypto/Aion/services/ingestion/internal/application"
@@ -24,7 +25,7 @@ func testStore(t *testing.T) Store {
 	if err = db.QueryRow("SELECT gen_random_uuid()").Scan(&workspace); err != nil {
 		t.Fatal(err)
 	}
-	return Store{db, workspace}
+	return Store{DB: db, Workspace: workspace, LedgerDir: os.Getenv("AION_LEDGER_DIR")}
 }
 
 func TestRollback(t *testing.T) {
@@ -85,7 +86,10 @@ func TestEraseExcludesRunningJobAndCompetingDelete(t *testing.T) {
 	if first != nil {
 		first, second = second, first
 	}
-	if first != nil || !errors.Is(second, a.ErrMissing) {
-		t.Fatalf("expected one commit and one missing account, got %v, %v", first, second)
+	if first != nil || (!errors.Is(second, a.ErrMissing) && !errors.Is(second, syscall.EWOULDBLOCK)) {
+		t.Fatalf("expected one commit and one rejected erasure, got %v, %v", first, second)
+	}
+	if err = s.Erase(ctx, "one", p.Revision); !errors.Is(err, a.ErrMissing) {
+		t.Fatalf("expected the retry to find no account, got %v", err)
 	}
 }
