@@ -10,7 +10,7 @@ import (
 
 func TestUploadBoundary(t *testing.T) {
 	token := strings.Repeat("a", 64)
-	h := Handler(token, "", application.Importer{}, nil)
+	h := Handler(token, "", application.Importer{}, nil, nil)
 	for _, tc := range []struct {
 		auth   string
 		status int
@@ -35,7 +35,7 @@ func TestEraseFailsClosed(t *testing.T) {
 	}{
 		{"", token, "", 401}, {token, token, "", 401}, {erase, token, "", 401}, {erase, erase, "", 428}, {erase, erase, "*", 400}, {erase, erase, `W/"old"`, 400},
 	} {
-		h := Handler(token, tc.configured, application.Importer{}, nil)
+		h := Handler(token, tc.configured, application.Importer{}, nil, nil)
 		r := httptest.NewRequest("DELETE", "/api/v1/accounts/test", nil)
 		r.Header.Set("Authorization", "Bearer "+tc.credential)
 		if tc.match != "" {

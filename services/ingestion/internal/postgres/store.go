@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 
-	_ "github.com/lib/pq"
 	a "github.com/rome-crypto/Aion/services/ingestion/internal/application"
 	d "github.com/rome-crypto/Aion/services/ingestion/internal/domain"
 )
@@ -19,17 +18,26 @@ type Store struct {
 // Recover is called only after acquiring the exclusive local listener.
 func (s Store) Recover(ctx context.Context) error {
 	_, err := s.DB.ExecContext(ctx, `UPDATE ingestion.jobs j SET state='failed',finished=now()
- FROM ingestion.accounts a WHERE a.id=j.account AND a.workspace_id=$1 AND j.state='running'`, s.Workspace)
+ FROM ingestion.accounts a WHERE a.id=j.account AND a.workspace_id=$1 AND j.state='running' AND NOT j.background`, s.Workspace)
 	return err
 }
 
 func (s Store) Start(ctx context.Context, alias, corr string) (string, error) {
+	return s.start(ctx, s.DB, alias, corr, false)
+}
+
+type rowQuerier interface {
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}
+
+func (s Store) start(ctx context.Context, db rowQuerier, alias, corr string, background bool) (string, error) {
 	var id string
-	err := s.DB.QueryRowContext(ctx, `WITH a AS (
+	err := db.QueryRowContext(ctx, `WITH a AS (
  INSERT INTO ingestion.accounts(workspace_id,source,alias) VALUES($1,'chatgpt',$2)
  ON CONFLICT(workspace_id,source,alias) DO UPDATE SET revision=gen_random_uuid() RETURNING id)
- INSERT INTO ingestion.jobs(account,correlation,state) SELECT id,$3,'running' FROM a RETURNING id`, s.Workspace, alias, corr).Scan(&id)
-	return id, err
+ INSERT INTO ingestion.jobs(account,correlation,state,background) SELECT id,$3,'running',$4 FROM a RETURNING id`,
+		s.Workspace, alias, corr, background).Scan(&id)
+	return id, importConflict(err)
 }
 
 func (s Store) Finish(ctx context.Context, j a.Job) error {
@@ -47,8 +55,19 @@ func (s Store) Save(ctx context.Context, job string, c d.Conversation) error {
 		return err
 	}
 	defer tx.Rollback()
+	if err = s.saveConversation(ctx, tx, job, c); err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, `UPDATE ingestion.jobs SET report=jsonb_build_object('accepted',coalesce((report->>'accepted')::int,0)+1) WHERE id=$1`, job)
+	if err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func (s Store) saveConversation(ctx context.Context, tx *sql.Tx, job string, c d.Conversation) error {
 	var id string
-	err = tx.QueryRowContext(ctx, `INSERT INTO ingestion.conversations(account,external_id,title,raw)
+	err := tx.QueryRowContext(ctx, `INSERT INTO ingestion.conversations(account,external_id,title,raw)
  SELECT a.id,$1,$2,$3 FROM ingestion.accounts a JOIN ingestion.jobs j ON j.account=a.id WHERE j.id=$4 AND a.workspace_id=$5 AND j.state='running'
  ON CONFLICT(account,external_id) DO UPDATE SET title=excluded.title,raw=excluded.raw RETURNING id`, c.ID, c.Title, c.Raw, job, s.Workspace).Scan(&id)
 	if err != nil {
@@ -66,14 +85,7 @@ func (s Store) Save(ctx context.Context, job string, c d.Conversation) error {
  ON CONFLICT(conversation,node) DO UPDATE SET parent=excluded.parent,external_id=excluded.external_id,role=excluded.role,body=excluded.body,created=excluded.created,digest=excluded.digest
  WHERE (m.digest,m.parent) IS DISTINCT FROM (excluded.digest,excluded.parent) RETURNING id,node,digest)
  INSERT INTO ingestion.versions(message,digest,raw) SELECT id,digest,original FROM changed JOIN batch USING(node) ON CONFLICT DO NOTHING`, string(nodes), id)
-	if err != nil {
-		return err
-	}
-	_, err = tx.ExecContext(ctx, `UPDATE ingestion.jobs SET report=jsonb_build_object('accepted',coalesce((report->>'accepted')::int,0)+1) WHERE id=$1`, job)
-	if err != nil {
-		return err
-	}
-	return tx.Commit()
+	return err
 }
 
 func (s Store) Read(ctx context.Context, kind, arg string, offset int) ([]byte, error) {
@@ -83,10 +95,13 @@ func (s Store) Read(ctx context.Context, kind, arg string, offset int) ([]byte, 
 	args := []any{s.Workspace, arg, offset}
 	switch kind {
 	case "ready":
-		query = `SELECT json_build_object('ready',true) WHERE has_table_privilege('ingestion.jobs','SELECT') AND has_function_privilege('ingestion.erase_guarded_account(uuid,text,uuid)','EXECUTE') AND has_table_privilege('ingestion.backup_checkpoint','SELECT')`
+		query = `SELECT json_build_object('ready',true) WHERE has_table_privilege('ingestion.jobs','SELECT') AND has_function_privilege('ingestion.erase_guarded_account(uuid,text,uuid)','EXECUTE') AND has_table_privilege('ingestion.backup_checkpoint','SELECT') AND has_table_privilege('ingestion.import_tasks','SELECT')`
 		args = nil
 	case "job":
-		query = `SELECT json_build_object('id',j.id,'state',j.state,'report',j.report) FROM ingestion.jobs j JOIN ingestion.accounts a ON j.account=a.id WHERE a.workspace_id=$1 AND j.id=$2`
+		query = `SELECT json_build_object('id',j.id,'state',CASE WHEN NOT t.started AND j.state='running' THEN 'queued' ELSE j.state END,
+ 'report',CASE WHEN j.background THEN coalesce(j.report,'{"accepted":0,"rejected":0}'::jsonb) ELSE j.report END)
+ FROM ingestion.jobs j JOIN ingestion.accounts a ON j.account=a.id LEFT JOIN ingestion.import_tasks t ON t.job=j.id
+ WHERE a.workspace_id=$1 AND j.id=$2`
 		args = args[:2]
 	case "raw":
 		query = `SELECT c.raw` + scope + `WHERE a.workspace_id=$1 AND c.id=$2`

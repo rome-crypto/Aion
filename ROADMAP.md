@@ -19,7 +19,8 @@ Only two statuses: [x] Сделано / Done; [ ] Не сделано / Not done
 - [x] Account and workspace separation, parent branches, versions, idempotent retry
 - [x] Synchronous jobs, partial reports, failure recovery, CLI and REST RU/EN FTS
 - [ ] Validate owner-authorized export variants locally; attachment metadata
-- [ ] Resumable checkpoints, RabbitMQ large imports, DLQ and durable outbox
+- [x] Optional resumable JSON/ZIP imports within existing limits, PostgreSQL command outbox, RabbitMQ retry and DLQ
+- [ ] Larger imports, cancellation and validated provider sync checkpoints
 - [x] Local ChatGPT account erasure: scoped preview, explicit revision, cascade and transactional deletion ledger
 - [x] Disposable PostgreSQL integration tests: competing deletes, ledger failure, workspace isolation
 - [x] Encrypted Restic backup and synthetic isolated restore drill with independent deletion ledger replay

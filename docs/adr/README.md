@@ -13,3 +13,4 @@
 - [Local archive boundary and lifecycle](0011-archive.md)
 - [Local archive erasure](0012-erasure.md)
 - [Archive recovery and deletion ledger](0013-archive-backup.md)
+- [Durable background archive import](0014-import-tasks.md)
