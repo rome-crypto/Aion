@@ -18,18 +18,33 @@ func main() {
 }
 
 func run(args []string) error {
-	usage := fmt.Errorf("aion version | doctor | status | import ACCOUNT FILE | search QUERY [OFFSET] | conversations list [OFFSET] | conversations show ID | report ID")
+	usage := fmt.Errorf("aion version | doctor | status | import ACCOUNT FILE | search QUERY [OFFSET] | conversations list [OFFSET] | conversations show ID | report ID | forget ACCOUNT [--confirm REVISION]")
 	if len(args) == 0 {
 		return usage
 	}
 	method, path, mime := "GET", "", "application/json"
 	var body io.Reader
+	token := os.Getenv("AION_TOKEN")
+	var revision string
 	page := ""
 	if len(args) == 3 && (args[0] == "search" || args[0] == "conversations" && args[1] == "list") {
 		page = "?offset=" + url.QueryEscape(args[2])
 		args = args[:2]
 	}
 	switch {
+	case args[0] == "forget" && (len(args) == 2 || len(args) == 4):
+		path = "accounts/" + url.PathEscape(args[1])
+		if len(args) == 4 {
+			if args[2] != "--confirm" || len(args[3]) != 36 {
+				return usage
+			}
+			revision = args[3]
+			method = "DELETE"
+			token = os.Getenv("AION_ERASE_TOKEN")
+			if token == "" {
+				return fmt.Errorf("missing AION_ERASE_TOKEN")
+			}
+		}
 	case len(args) == 1 && args[0] == "version":
 		fmt.Println(`{"version":"0.1.0-dev"}`)
 		return nil
@@ -61,8 +76,11 @@ func run(args []string) error {
 	if err != nil {
 		return usage
 	}
-	req.Header.Set("Authorization", "Bearer "+os.Getenv("AION_TOKEN"))
+	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("Content-Type", mime)
+	if revision != "" {
+		req.Header.Set("If-Match", `"`+revision+`"`)
+	}
 	client := http.Client{Timeout: 3 * time.Minute, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	resp, err := client.Do(req)
 	if err != nil {

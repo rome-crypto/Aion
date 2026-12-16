@@ -22,7 +22,18 @@ func main() {
 	if !hex.MatchString(pass) || !hex.MatchString(token) || !httpapi.UUID.MatchString(workspace) {
 		log.Fatal("invalid local configuration")
 	}
-	db, err := sql.Open("postgres", "host=127.0.0.1 port=55432 user=aion_ingestion dbname=aion sslmode=disable connect_timeout=3 password="+pass)
+	eraseToken := os.Getenv("AION_ERASE_TOKEN")
+	if eraseToken != "" && (!hex.MatchString(eraseToken) || eraseToken == token || eraseToken == pass) {
+		log.Fatal("invalid erasure credential")
+	}
+	port := os.Getenv("AION_DB_PORT")
+	if port == "" {
+		port = "55432"
+	}
+	if !regexp.MustCompile(`^[0-9]{1,5}$`).MatchString(port) {
+		log.Fatal("invalid database port")
+	}
+	db, err := sql.Open("postgres", "host=127.0.0.1 port="+port+" user=aion_ingestion dbname=aion sslmode=disable connect_timeout=3 password="+pass)
 	if err != nil {
 		log.Fatal("database configuration")
 	}
@@ -32,7 +43,7 @@ func main() {
 	if _, err = store.Read(context.Background(), "ready", "", 0); err != nil {
 		log.Fatal("archive not ready; check migration and credentials")
 	}
-	handler := httpapi.Handler(token, application.Importer{Store: store, Decode: chatgpt.Decode}, store)
+	handler := httpapi.Handler(token, eraseToken, application.Importer{Store: store, Decode: chatgpt.Decode}, store)
 	server := http.Server{Addr: "127.0.0.1:18084", Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 2 * time.Minute, WriteTimeout: 3 * time.Minute, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16384}
 	listener, err := net.Listen("tcp", server.Addr)
 	if err != nil {

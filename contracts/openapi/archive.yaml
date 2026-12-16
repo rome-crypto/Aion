@@ -1,10 +1,11 @@
 openapi: 3.1.0
-info: {title: AION local archive, version: 1.0.0}
+info: {title: AION local archive, version: 1.1.0}
 servers: [{url: 'http://127.0.0.1:18084/api/v1'}]
 security: [{owner: []}]
 components:
   securitySchemes:
     owner: {type: http, scheme: bearer}
+    erase: {type: http, scheme: bearer, description: Separate local erasure credential}
   parameters:
     id: &id {name: id, in: path, required: true, schema: {type: string, format: uuid}}
     offset: &offset {name: offset, in: query, schema: {type: integer, minimum: 0, maximum: 1000000, default: 0}, description: Page size 50}
@@ -57,3 +58,41 @@ paths:
       parameters: [*offset]
       requestBody: {required: true, content: {text/plain: {schema: {type: string, maxLength: 512}}}}
       responses: {'200': *rows, default: *error}
+  /accounts/{alias}:
+    parameters:
+      - {name: alias, in: path, required: true, schema: {type: string, pattern: '^[a-zA-Z0-9_-]{1,64}$'}}
+    get:
+      summary: Preview deletion of the local ChatGPT account archive
+      responses:
+        '200':
+          description: Counts include structural nodes and their versions. Any new import invalidates the revision.
+          headers:
+            ETag: {schema: {type: string}}
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [revision, conversations, nodes, versions, jobs]
+                properties:
+                  revision: {type: string, format: uuid}
+                  conversations: {type: integer}
+                  nodes: {type: integer}
+                  versions: {type: integer}
+                  jobs: {type: integer}
+        '409': *error
+        default: *error
+    delete:
+      summary: Permanently erase this account from the live local archive
+      security: [{erase: []}]
+      parameters:
+        - {name: If-Match, in: header, required: true, schema: {type: string}, description: Exact quoted ETag from preview}
+      responses:
+        '200':
+          description: Deletion committed
+          content: {application/json: {schema: {type: object, required: [deleted], properties: {deleted: {const: true}}}}}
+        '401': *error
+        '404': *error
+        '409': *error
+        '412': *error
+        '428': *error
+        default: *error
