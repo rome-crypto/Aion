@@ -1,6 +1,6 @@
 # Architecture / approved target
 
-Status: accepted design, implementation pending. See [specification](SPECIFICATION.md) and [ADRs](adr/README.md).
+Status: target design, first local archive slice available. See [specification](SPECIFICATION.md) and [ADRs](adr/README.md).
 
 ```mermaid
 flowchart TD
@@ -42,3 +42,6 @@ Private ingress, NGINX, local sessions and scoped tokens; service authorization 
 
 ## Open decisions
 Exact service libraries/versions, gRPC schemas, authentication implementation, event catalog, embedding model and tokenizers, backup/key management and final server sizing are not yet selected. See ADR register. The foundation does not implement these.
+
+## Archive iteration
+[ADR-0011](adr/0011-archive.md) defines the implemented local boundary and future lifecycle controls. OpenTofu will provision infrastructure and Ansible will configure servers. The local CLI calls the loopback adapter directly; NGINX remains the planned external gateway. The owner's execution order supersedes the phase numbering in §37: archive → memory/facts → portable context → sync → MCP → hybrid/temporal retrieval.

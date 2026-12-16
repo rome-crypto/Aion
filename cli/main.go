@@ -1,0 +1,80 @@
+package main
+
+import (
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"os"
+	"strings"
+	"time"
+)
+
+func main() {
+	if err := run(os.Args[1:]); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+
+func run(args []string) error {
+	usage := fmt.Errorf("aion version | doctor | status | import ACCOUNT FILE | search QUERY [OFFSET] | conversations list [OFFSET] | conversations show ID | report ID")
+	if len(args) == 0 {
+		return usage
+	}
+	method, path, mime := "GET", "", "application/json"
+	var body io.Reader
+	page := ""
+	if len(args) == 3 && (args[0] == "search" || args[0] == "conversations" && args[1] == "list") {
+		page = "?offset=" + url.QueryEscape(args[2])
+		args = args[:2]
+	}
+	switch {
+	case len(args) == 1 && args[0] == "version":
+		fmt.Println(`{"version":"0.1.0-dev"}`)
+		return nil
+	case len(args) == 1 && (args[0] == "doctor" || args[0] == "status"):
+		path = "health/ready"
+	case len(args) == 2 && args[0] == "report":
+		path = "imports/" + url.PathEscape(args[1]) + "/report"
+	case len(args) == 2 && args[0] == "conversations" && args[1] == "list":
+		path = "conversations" + page
+	case len(args) == 3 && args[0] == "conversations" && args[1] == "show":
+		path = "conversations/" + url.PathEscape(args[2])
+	case len(args) == 2 && args[0] == "search":
+		method, path, mime, body = "POST", "search"+page, "text/plain", strings.NewReader(args[1])
+	case len(args) == 3 && args[0] == "import":
+		file, err := os.Open(args[2])
+		if err != nil {
+			return fmt.Errorf("cannot open archive")
+		}
+		defer file.Close()
+		body = file
+		if strings.HasSuffix(strings.ToLower(args[2]), ".zip") {
+			mime = "application/zip"
+		}
+		method, path = "POST", "imports?account="+url.QueryEscape(args[1])
+	default:
+		return usage
+	}
+	req, err := http.NewRequest(method, "http://127.0.0.1:18084/api/v1/"+path, body)
+	if err != nil {
+		return usage
+	}
+	req.Header.Set("Authorization", "Bearer "+os.Getenv("AION_TOKEN"))
+	req.Header.Set("Content-Type", mime)
+	client := http.Client{Timeout: 3 * time.Minute, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	resp, err := client.Do(req)
+	if err != nil {
+		return fmt.Errorf("archive unavailable")
+	}
+	defer resp.Body.Close()
+	if _, err = io.Copy(os.Stdout, resp.Body); err != nil {
+		return err
+	}
+	fmt.Println()
+	if resp.StatusCode >= 300 {
+		return fmt.Errorf("HTTP %d", resp.StatusCode)
+	}
+	return nil
+}

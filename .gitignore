@@ -26,3 +26,5 @@ __pycache__/
 /dist/
 .DS_Store
 .idea/
+conversations.json
+conversations-*.json

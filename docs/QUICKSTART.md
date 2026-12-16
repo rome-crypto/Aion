@@ -1,6 +1,6 @@
 # Foundation quickstart
 
-Requires Python 3, Git; Docker Compose v2 optional. The current repository does not run an AION application.
+Requires Python 3, Git; Docker Compose v2 optional. For the working application use [Archive quickstart](ARCHIVE.md). Below is the optional infrastructure configuration.
 
 1. Run `python3 scripts/check-foundation.py`.
 2. Copy `.env.example` to `.env` and replace all placeholder credentials with strong local values. Do not commit `.env`.

@@ -1,0 +1,59 @@
+openapi: 3.1.0
+info: {title: AION local archive, version: 1.0.0}
+servers: [{url: 'http://127.0.0.1:18084/api/v1'}]
+security: [{owner: []}]
+components:
+  securitySchemes:
+    owner: {type: http, scheme: bearer}
+  parameters:
+    id: &id {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    offset: &offset {name: offset, in: query, schema: {type: integer, minimum: 0, maximum: 1000000, default: 0}, description: Page size 50}
+  responses:
+    error: &error
+      description: Request failed; X-Correlation-ID returned on all responses
+      content:
+        application/json:
+          schema: {type: object, required: [error], properties: {error: {type: string}, id: {type: string}}}
+    rows: &rows
+      description: Up to 50 records
+      content: {application/json: {schema: {type: array, items: {type: object}}}}
+    job: &job
+      description: Persistent job and import report
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [id, state, report]
+            properties:
+              id: {type: string, format: uuid}
+              state: {enum: [running, completed, failed]}
+              report: {type: [object, 'null']}
+paths:
+  /health/live:
+    get: {responses: {'200': {description: Alive}, default: *error}}
+  /health/ready:
+    get: {responses: {'200': {description: Archive readable}, default: *error}}
+  /imports:
+    post:
+      parameters: [{name: account, in: query, required: true, schema: {type: string, pattern: '^[a-zA-Z0-9_-]{1,64}$'}}]
+      requestBody:
+        required: true
+        content:
+          application/json: {schema: {type: array, items: {type: object}}}
+          application/zip: {}
+      responses: {'201': *job, default: *error}
+  /imports/{id}:
+    get: {parameters: [*id], responses: {'200': *job, default: *error}}
+  /imports/{id}/report:
+    get: {parameters: [*id], responses: {'200': *job, default: *error}}
+  /conversations:
+    get: {parameters: [*offset], responses: {'200': *rows, default: *error}}
+  /conversations/{id}:
+    get: {parameters: [*id], responses: {'200': {description: Original conversation JSON}, default: *error}}
+  /conversations/{id}/messages:
+    get: {parameters: [*id, *offset], responses: {'200': *rows, default: *error}}
+  /search:
+    post:
+      parameters: [*offset]
+      requestBody: {required: true, content: {text/plain: {schema: {type: string, maxLength: 512}}}}
+      responses: {'200': *rows, default: *error}
