@@ -26,7 +26,7 @@ func (s Store) Start(ctx context.Context, alias, corr string) (string, error) {
 	var id string
 	err := s.DB.QueryRowContext(ctx, `WITH a AS (
  INSERT INTO ingestion.accounts(workspace_id,source,alias) VALUES($1,'chatgpt',$2)
- ON CONFLICT(workspace_id,source,alias) DO UPDATE SET alias=excluded.alias RETURNING id)
+ ON CONFLICT(workspace_id,source,alias) DO UPDATE SET revision=gen_random_uuid() RETURNING id)
  INSERT INTO ingestion.jobs(account,correlation,state) SELECT id,$3,'running' FROM a RETURNING id`, s.Workspace, alias, corr).Scan(&id)
 	return id, err
 }
@@ -82,7 +82,7 @@ func (s Store) Read(ctx context.Context, kind, arg string, offset int) ([]byte, 
 	args := []any{s.Workspace, arg, offset}
 	switch kind {
 	case "ready":
-		query = `SELECT json_build_object('ready',has_table_privilege('ingestion.jobs','SELECT'))`
+		query = `SELECT json_build_object('ready',true) WHERE has_table_privilege('ingestion.jobs','SELECT') AND has_function_privilege('ingestion.erase_account(uuid,text,uuid)','EXECUTE')`
 		args = nil
 	case "job":
 		query = `SELECT json_build_object('id',j.id,'state',j.state,'report',j.report) FROM ingestion.jobs j JOIN ingestion.accounts a ON j.account=a.id WHERE a.workspace_id=$1 AND j.id=$2`

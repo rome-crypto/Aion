@@ -10,7 +10,7 @@ import (
 
 func TestUploadBoundary(t *testing.T) {
 	token := strings.Repeat("a", 64)
-	h := Handler(token, application.Importer{}, nil)
+	h := Handler(token, "", application.Importer{}, nil)
 	for _, tc := range []struct {
 		auth   string
 		status int
@@ -23,6 +23,28 @@ func TestUploadBoundary(t *testing.T) {
 		h.ServeHTTP(w, r)
 		if w.Code != tc.status || !UUID.MatchString(w.Header().Get("X-Correlation-ID")) {
 			t.Fatal(w.Code)
+		}
+	}
+}
+
+func TestEraseFailsClosed(t *testing.T) {
+	token, erase := strings.Repeat("a", 64), strings.Repeat("b", 64)
+	for _, tc := range []struct {
+		configured, credential, match string
+		status                        int
+	}{
+		{"", token, "", 401}, {token, token, "", 401}, {erase, token, "", 401}, {erase, erase, "", 428}, {erase, erase, "*", 400}, {erase, erase, `W/"old"`, 400},
+	} {
+		h := Handler(token, tc.configured, application.Importer{}, nil)
+		r := httptest.NewRequest("DELETE", "/api/v1/accounts/test", nil)
+		r.Header.Set("Authorization", "Bearer "+tc.credential)
+		if tc.match != "" {
+			r.Header.Set("If-Match", tc.match)
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != tc.status {
+			t.Fatalf("want %d got %d", tc.status, w.Code)
 		}
 	}
 }

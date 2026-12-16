@@ -20,7 +20,8 @@ import (
 	d "github.com/rome-crypto/Aion/services/ingestion/internal/domain"
 )
 
-type Reader interface {
+type Archive interface {
+	Accounts
 	Read(context.Context, string, string, int) ([]byte, error)
 }
 
@@ -40,8 +41,9 @@ func fail(w http.ResponseWriter, status int, code, id string) {
 	json.NewEncoder(w).Encode(map[string]string{"error": code, "id": id})
 }
 
-func Handler(token string, imp a.Importer, store Reader) http.Handler {
+func Handler(token, eraseToken string, imp a.Importer, store Archive) http.Handler {
 	secret := sha256.Sum256([]byte("Bearer " + token))
+	eraseSecret := sha256.Sum256([]byte("Bearer " + eraseToken))
 	busy := make(chan struct{}, 1)
 	routes := map[string]string{"GET /api/v1/health/ready": "ready",
 		"GET /api/v1/imports/{id}":                "job",
@@ -51,6 +53,8 @@ func Handler(token string, imp a.Importer, store Reader) http.Handler {
 		"GET /api/v1/conversations/{id}/messages": "messages",
 		"POST /api/v1/search":                     "search"}
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/v1/accounts/{alias}", accountHandler(store))
+	mux.HandleFunc("DELETE /api/v1/accounts/{alias}", accountHandler(store))
 	mux.HandleFunc("GET /api/v1/health/live", func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, `{"live":true}`) })
 	for pattern, kind := range routes {
 		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
@@ -124,7 +128,11 @@ func Handler(token string, imp a.Importer, store Reader) http.Handler {
 		w.Header().Set("X-Correlation-ID", correlation())
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		got := sha256.Sum256([]byte(r.Header.Get("Authorization")))
-		if len(token) < 32 || subtle.ConstantTimeCompare(got[:], secret[:]) != 1 {
+		authorized := len(token) >= 32 && subtle.ConstantTimeCompare(got[:], secret[:]) == 1
+		if r.Method == http.MethodDelete {
+			authorized = len(eraseToken) >= 32 && eraseToken != token && subtle.ConstantTimeCompare(got[:], eraseSecret[:]) == 1
+		}
+		if !authorized {
 			fail(w, 401, "unauthorized", "")
 			return
 		}

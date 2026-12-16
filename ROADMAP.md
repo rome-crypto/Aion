@@ -20,7 +20,10 @@ Only two statuses: [x] Сделано / Done; [ ] Не сделано / Not done
 - [x] Synchronous jobs, partial reports, failure recovery, CLI and REST RU/EN FTS
 - [ ] Validate owner-authorized export variants locally; attachment metadata
 - [ ] Resumable checkpoints, RabbitMQ large imports, DLQ and durable outbox
-- [ ] Backup and restore of archive; privacy and deletion acceptance
+- [x] Local ChatGPT account erasure: scoped preview, explicit revision, cascade and transactional deletion ledger
+- [x] Disposable PostgreSQL integration tests: competing deletes, ledger failure, workspace isolation
+- [ ] Encrypted backup and isolated restore drill with independent ledger replay before serving
+- [ ] Privacy acceptance: backup expiry, deletion of derived copies and verified recovery
 
 ## 2. Memory and migration MVP
 - [ ] Memory types, statuses, versions, provenance, validity timestamps

@@ -2,28 +2,35 @@ package postgres
 
 import (
 	"database/sql"
+	"errors"
 	"os"
 	"testing"
 
+	a "github.com/rome-crypto/Aion/services/ingestion/internal/application"
 	"github.com/rome-crypto/Aion/services/ingestion/internal/domain"
 )
 
-func TestRollback(t *testing.T) {
+func testStore(t *testing.T) Store {
+	t.Helper()
 	if os.Getenv("AION_TEST_DB") != "yes" {
 		t.Skip("requires make integration")
 	}
-	db, err := sql.Open("postgres", "host=127.0.0.1 port=55432 user=aion_ingestion dbname=aion sslmode=disable password="+os.Getenv("ARCHIVE_PASSWORD"))
+	db, err := sql.Open("postgres", "host=127.0.0.1 port="+os.Getenv("AION_DB_PORT")+" user=aion_ingestion dbname=aion sslmode=disable password="+os.Getenv("ARCHIVE_PASSWORD"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	t.Cleanup(func() { db.Close() })
 	var workspace string
 	if err = db.QueryRow("SELECT gen_random_uuid()").Scan(&workspace); err != nil {
 		t.Fatal(err)
 	}
-	s := Store{db, workspace}
+	return Store{db, workspace}
+}
+
+func TestRollback(t *testing.T) {
+	s := testStore(t)
 	ctx := t.Context()
-	job, err := s.Start(ctx, "rollback", workspace)
+	job, err := s.Start(ctx, "rollback", s.Workspace)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,7 +52,40 @@ func TestRollback(t *testing.T) {
 	}
 	var state string
 	var accepted int
-	if err = db.QueryRow("SELECT state, (report->>'accepted')::int FROM ingestion.jobs WHERE id=$1", job).Scan(&state, &accepted); err != nil || state != "failed" || accepted != 1 {
+	if err = s.DB.QueryRow("SELECT state, (report->>'accepted')::int FROM ingestion.jobs WHERE id=$1", job).Scan(&state, &accepted); err != nil || state != "failed" || accepted != 1 {
 		t.Fatal("restart lost checkpoint", err)
+	}
+}
+
+func TestEraseExcludesRunningJobAndCompetingDelete(t *testing.T) {
+	s := testStore(t)
+	ctx := t.Context()
+	job, err := s.Start(ctx, "one", s.Workspace)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.Preview(ctx, "one"); !errors.Is(err, a.ErrBusy) {
+		t.Fatal("preview during import", err)
+	}
+	if err = s.Erase(ctx, "one", s.Workspace); !errors.Is(err, a.ErrBusy) {
+		t.Fatal("erase during import", err)
+	}
+	if err = s.Finish(ctx, a.Job{ID: job, State: "completed"}); err != nil {
+		t.Fatal(err)
+	}
+	p, err := s.Preview(ctx, "one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	results := make(chan error, 2)
+	for range 2 {
+		go func() { results <- s.Erase(ctx, "one", p.Revision) }()
+	}
+	first, second := <-results, <-results
+	if first != nil {
+		first, second = second, first
+	}
+	if first != nil || !errors.Is(second, a.ErrMissing) {
+		t.Fatalf("expected one commit and one missing account, got %v, %v", first, second)
 	}
 }

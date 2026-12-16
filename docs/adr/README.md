@@ -11,3 +11,4 @@
 - [MIT and private development](0009-license-release.md)
 - [Incremental delivery and verification](0010-delivery-tests.md)
 - [Local archive boundary and lifecycle](0011-archive.md)
+- [Local archive erasure](0012-erasure.md)

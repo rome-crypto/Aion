@@ -17,8 +17,11 @@ init-archive:
 	@umask 077; set -Ce; { echo ADMIN_PASSWORD=$$(openssl rand -hex 32); echo ARCHIVE_PASSWORD=$$(openssl rand -hex 32); echo AION_TOKEN=$$(openssl rand -hex 32); echo WORKSPACE=$$(cat /proc/sys/kernel/random/uuid); } > .env.archive
 db:
 	$(DC) up -d --wait db
+PSQL = $(DC) exec -T db psql -X -v ON_ERROR_STOP=1 -U postgres aion
 migrate:
-	$(DC) exec -T db psql -X -v ON_ERROR_STOP=1 -U postgres aion < services/ingestion/migrations/001_archive.sql
+	@set -e; for migration in services/ingestion/migrations/*.sql; do \
+		echo "Applying $$migration"; $(PSQL) -q < "$$migration"; \
+	done
 build:
 	go build -o bin/aion ./cli
 	go build -o bin/ingestion ./services/ingestion
