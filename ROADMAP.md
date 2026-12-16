@@ -22,7 +22,8 @@ Only two statuses: [x] Сделано / Done; [ ] Не сделано / Not done
 - [ ] Resumable checkpoints, RabbitMQ large imports, DLQ and durable outbox
 - [x] Local ChatGPT account erasure: scoped preview, explicit revision, cascade and transactional deletion ledger
 - [x] Disposable PostgreSQL integration tests: competing deletes, ledger failure, workspace isolation
-- [ ] Encrypted backup and isolated restore drill with independent ledger replay before serving
+- [x] Encrypted Restic backup and synthetic isolated restore drill with independent deletion ledger replay
+- [ ] Scheduled backups, off-host operations, retention and measured RPO/RTO
 - [ ] Privacy acceptance: backup expiry, deletion of derived copies and verified recovery
 
 ## 2. Memory and migration MVP

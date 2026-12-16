@@ -95,6 +95,18 @@ def exercise(folder):
         assert api('conversations/'+cid)['id']=='same'
     finally:
         sql("GRANT INSERT ON ingestion.account_deletions TO aion_eraser")
+    ledger = Path(os.environ["AION_LEDGER_DIR"]) / "state.json"
+    saved_ledger = ledger.with_suffix(".saved")
+    ledger.rename(saved_ledger)
+    try:
+        api(target,503,method='DELETE',revision=revision,erase=True)
+        assert api('conversations/'+cid)['id']=='same'
+    finally:
+        saved_ledger.rename(ledger)
+    drill = None
+    if os.environ.get('AION_TEST_BACKUP') == 'yes':
+        from backup import Drill
+        drill = Drill(folder)
     assert cli('forget','one','--confirm',revision)=={'deleted':True}
     api(target,404,method='DELETE',revision=revision,erase=True)
     api('conversations/'+cid,404)
@@ -106,6 +118,9 @@ def exercise(folder):
     assert sql("SELECT has_table_privilege('aion_ingestion','ingestion.accounts','delete'),has_table_privilege('aion_ingestion','ingestion.account_deletions','update')")=='f|f'
     cli('import','one',archive)
     api(target,412,method='DELETE',revision=revision,erase=True)
+    if drill:
+        replacement = sql("SELECT id FROM ingestion.accounts WHERE alias='one'")
+        drill.verify(account, cid, job['id'], replacement)
     return cli('conversations','list')[0]['id'],api(target)['revision']
 
 

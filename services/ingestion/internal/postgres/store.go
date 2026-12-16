@@ -13,6 +13,7 @@ import (
 type Store struct {
 	DB        *sql.DB
 	Workspace string
+	LedgerDir string
 }
 
 // Recover is called only after acquiring the exclusive local listener.
@@ -82,7 +83,7 @@ func (s Store) Read(ctx context.Context, kind, arg string, offset int) ([]byte, 
 	args := []any{s.Workspace, arg, offset}
 	switch kind {
 	case "ready":
-		query = `SELECT json_build_object('ready',true) WHERE has_table_privilege('ingestion.jobs','SELECT') AND has_function_privilege('ingestion.erase_account(uuid,text,uuid)','EXECUTE')`
+		query = `SELECT json_build_object('ready',true) WHERE has_table_privilege('ingestion.jobs','SELECT') AND has_function_privilege('ingestion.erase_guarded_account(uuid,text,uuid)','EXECUTE') AND has_table_privilege('ingestion.backup_checkpoint','SELECT')`
 		args = nil
 	case "job":
 		query = `SELECT json_build_object('id',j.id,'state',j.state,'report',j.report) FROM ingestion.jobs j JOIN ingestion.accounts a ON j.account=a.id WHERE a.workspace_id=$1 AND j.id=$2`

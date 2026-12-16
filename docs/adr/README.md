@@ -12,3 +12,4 @@
 - [Incremental delivery and verification](0010-delivery-tests.md)
 - [Local archive boundary and lifecycle](0011-archive.md)
 - [Local archive erasure](0012-erasure.md)
+- [Archive recovery and deletion ledger](0013-archive-backup.md)

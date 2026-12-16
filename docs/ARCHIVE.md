@@ -36,9 +36,9 @@ Based on public export readers [mapping and parts](https://github.com/ProfSynaps
 
 ## Forget one local account / Удаление локального архива аккаунта
 
-For an existing development instance, stop Ingestion and run `make db migrate` before restarting. Preview with the normal token. `forget` without confirmation is read-only. Counts include structural nodes. DELETE is disabled by default; enable it only for the maintenance session with a distinct locally generated token. The optional file below is ignored by Git; keep it private and outside backups of ordinary CLI credentials.
+For an existing development instance, stop Ingestion and run `make db migrate` before restarting. Preview with the normal token. `forget` without confirmation is read-only. Counts include structural nodes. DELETE is disabled by default; enable it only for the maintenance session with a distinct locally generated token and the initialized `AION_LEDGER_DIR` from the [backup runbook](ARCHIVE-BACKUP.md). The optional file below is ignored by Git; keep it private and outside backups of ordinary CLI credentials.
 
-Для обновления останови Ingestion и выполни `make db migrate`. Без `--confirm` команда только показывает объём удаления, включая структурные узлы. Для удаления нужен отдельный токен. По умолчанию операция отключена. Для тестовой сессии создай закрытый файл один раз и запусти сервер:
+Для обновления останови Ingestion и выполни `make db migrate`. Без `--confirm` команда только показывает объём удаления, включая структурные узлы. Для удаления нужны отдельный токен и настроенный `AION_LEDGER_DIR` из [инструкции по резервному копированию](ARCHIVE-BACKUP.md). По умолчанию операция отключена. Для тестовой сессии создай закрытый файл один раз и запусти сервер:
 
 ```sh
 (umask 077; set -C; openssl rand -hex 32 > .env.erasure)
@@ -58,3 +58,5 @@ AION_ERASE_TOKEN="$(cat .env.erasure)" bin/aion forget demo --confirm REVISION
 Stop the server, `unset AION_ERASE_TOKEN` and restart normally to disable erasure. `409` means an import is active; `412` requires a new preview. The command deletes the local account, conversations, message versions, search entries and job reports. It does not touch the provider, source files, other accounts, backups or WAL. A new explicit import recreates the alias with a new UUID. [ADR-0012](adr/0012-erasure.md).
 
 Для отключения останови сервер, выполни `unset AION_ERASE_TOKEN` и перезапусти его. `409` — идёт импорт, `412` — повтори просмотр. Удаляются локальные диалоги, версии, поисковые записи и отчёты этого аккаунта. Исходные файлы, аккаунт у провайдера, другие аккаунты, WAL и копии остаются. Новый импорт создаст новый UUID.
+
+`503` can mean the ledger is busy or needs reconciliation. See [backup and recovery](ARCHIVE-BACKUP.md) before repeating the request. / `503` может означать, что журнал занят или требуется сверка. Перед повтором см. [восстановление](ARCHIVE-BACKUP.md).

@@ -7,9 +7,17 @@ export ARCHIVE_PASSWORD=$(openssl rand -hex 32)
 export WORKSPACE=$(cat /proc/sys/kernel/random/uuid)
 export AION_TOKEN=$(openssl rand -hex 32)
 export AION_ERASE_TOKEN=$(openssl rand -hex 32)
+ledger=$(mktemp -d)
+container=
+cleanup() {
+    if [[ -n $container ]]; then docker stop "$container" >/dev/null; fi
+    rm -f "$ledger/lock" "$ledger/state.json"
+    rmdir "$ledger"
+}
+trap cleanup EXIT
 container=$(docker run --rm -d -e POSTGRES_DB -e POSTGRES_PASSWORD -e ARCHIVE_PASSWORD \
     --tmpfs /var/lib/postgresql/data -p 127.0.0.1::5432 postgres:17)
-trap 'docker stop "$container" >/dev/null' EXIT
+export AION_LEDGER_DIR="$ledger"
 unset POSTGRES_PASSWORD
 export AION_TEST_CONTAINER="$container"
 AION_DB_PORT=$(docker port "$container" 5432/tcp | cut -d: -f2)
@@ -22,5 +30,6 @@ done
 for pass in 1 2; do
     make migrate PSQL="docker exec -i $container psql -X -v ON_ERROR_STOP=1 -U postgres aion"
 done
+python3 scripts/archive-backup.py --ledger "$ledger" init-ledger "$container"
 AION_TEST_DB=yes go test -race -count=1 ./services/ingestion/internal/postgres
 python3 tests/archive.py
