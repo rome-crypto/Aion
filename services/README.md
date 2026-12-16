@@ -1,3 +1,3 @@
 # services
 
-Target services: identity, ingestion, memory, retrieval, intelligence, integration. No service code yet; add only with a real slice.
+Ingestion owns the archive. [Local setup](../docs/ARCHIVE.md). Other services follow their first use case.

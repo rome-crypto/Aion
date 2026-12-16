@@ -1,3 +1,3 @@
 # contracts
 
-Versioned OpenAPI, Protobuf and event contracts will be added before implementation; no fictitious endpoints.
+[Archive REST](openapi/archive.yaml) and [proposed Kafka envelope](events/archive-v1.json). No broker delivery or gRPC service yet.

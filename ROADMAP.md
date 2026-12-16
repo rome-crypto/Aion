@@ -14,10 +14,12 @@ Only two statuses: [x] Сделано / Done; [ ] Не сделано / Not done
 - [ ] Establish identity boundary and secret provisioning
 
 ## 1. Archive MVP
-- [ ] Streaming ChatGPT JSON/ZIP import, safety limits, raw storage
-- [ ] Multiple source accounts, tree/branches, message versions, evidence
-- [ ] Idempotent import, checkpoints and reports, import failure tests
-- [ ] FTS and archive REST/CLI, isolated roles and migrations
+- [x] Go workspace, CLI and PostgreSQL 17 development stack; migration replay
+- [x] Bounded streaming mapping JSON / root ZIP, CRC, raw objects (synthetic tests)
+- [x] Account and workspace separation, parent branches, versions, idempotent retry
+- [x] Synchronous jobs, partial reports, failure recovery, CLI and REST RU/EN FTS
+- [ ] Validate owner-authorized export variants locally; attachment metadata
+- [ ] Resumable checkpoints, RabbitMQ large imports, DLQ and durable outbox
 - [ ] Backup and restore of archive; privacy and deletion acceptance
 
 ## 2. Memory and migration MVP
@@ -32,16 +34,16 @@ Only two statuses: [x] Сделано / Done; [ ] Не сделано / Not done
 - [ ] Supported OpenCode and Codex session formats; checkpoint/rescan
 - [ ] Mobile manual/PWA fallback, clear native app limitations
 
-## 4. Retrieval and intelligence
+## 4. Integrations
+- [ ] Versioned MCP stdio/HTTP, scopes and confirmation policy
+- [ ] CLI commands and integration token management
+- [ ] OpenCode/Codex verification and portable export fallback
+
+## 5. Retrieval and intelligence
 - [ ] Python service and model/provider ports, local embeddings, budgets
 - [ ] Chunking, pgvector, model versioning and indexing jobs
 - [ ] Hybrid fusion, reranking, token-budgeted context and explainability
 - [ ] RabbitMQ jobs, Kafka outbox/inbox and replay with integration tests
-
-## 5. Integrations
-- [ ] Versioned MCP stdio/HTTP, scopes and confirmation policy
-- [ ] CLI commands and integration token management
-- [ ] OpenCode/Codex verification and portable export fallback
 
 ## 6. Web
 - [ ] Next.js, EN/RU i18n, dark/light, accessible mobile design
@@ -58,5 +60,6 @@ Only two statuses: [x] Сделано / Done; [ ] Не сделано / Not done
 - [ ] Synthetic 10k/100k/1M datasets; quality, latency and budget benchmarks
 - [ ] Ablation and reproducible research report
 - [ ] Full security audit, E2E/contract/load tests, SBOM, release artifacts
+- [ ] OpenTofu resource provisioning and Ansible server configuration
 - [ ] Kubernetes design and validation after Compose is stable
 - [ ] First stable release; owner approval to make repository public

@@ -1,0 +1,45 @@
+package main
+
+import (
+	"context"
+	"database/sql"
+	"log"
+	"net"
+	"net/http"
+	"os"
+	"regexp"
+	"time"
+
+	"github.com/rome-crypto/Aion/services/ingestion/internal/application"
+	"github.com/rome-crypto/Aion/services/ingestion/internal/chatgpt"
+	"github.com/rome-crypto/Aion/services/ingestion/internal/httpapi"
+	"github.com/rome-crypto/Aion/services/ingestion/internal/postgres"
+)
+
+func main() {
+	token, pass, workspace := os.Getenv("AION_TOKEN"), os.Getenv("ARCHIVE_PASSWORD"), os.Getenv("WORKSPACE")
+	hex := regexp.MustCompile(`^[0-9a-f]{64}$`)
+	if !hex.MatchString(pass) || !hex.MatchString(token) || !httpapi.UUID.MatchString(workspace) {
+		log.Fatal("invalid local configuration")
+	}
+	db, err := sql.Open("postgres", "host=127.0.0.1 port=55432 user=aion_ingestion dbname=aion sslmode=disable connect_timeout=3 password="+pass)
+	if err != nil {
+		log.Fatal("database configuration")
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(8)
+	store := postgres.Store{DB: db, Workspace: workspace}
+	if _, err = store.Read(context.Background(), "ready", "", 0); err != nil {
+		log.Fatal("archive not ready; check migration and credentials")
+	}
+	handler := httpapi.Handler(token, application.Importer{Store: store, Decode: chatgpt.Decode}, store)
+	server := http.Server{Addr: "127.0.0.1:18084", Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 2 * time.Minute, WriteTimeout: 3 * time.Minute, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16384}
+	listener, err := net.Listen("tcp", server.Addr)
+	if err != nil {
+		log.Fatal("local port unavailable")
+	}
+	if store.Recover(context.Background()) != nil {
+		log.Fatal("job recovery failed")
+	}
+	log.Fatal(server.Serve(listener))
+}

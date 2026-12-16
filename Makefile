@@ -9,3 +9,31 @@ infra:
 	docker compose up -d postgres
 infra-stop:
 	docker compose --profile "*" down
+
+DC = docker compose --env-file .env.archive -f compose.archive.yaml
+GO_PKGS = ./services/ingestion/... ./cli/...
+.PHONY: init-archive db migrate build test run integration
+init-archive:
+	@umask 077; set -Ce; { echo ADMIN_PASSWORD=$$(openssl rand -hex 32); echo ARCHIVE_PASSWORD=$$(openssl rand -hex 32); echo AION_TOKEN=$$(openssl rand -hex 32); echo WORKSPACE=$$(cat /proc/sys/kernel/random/uuid); } > .env.archive
+db:
+	$(DC) up -d --wait db
+migrate:
+	$(DC) exec -T db psql -X -v ON_ERROR_STOP=1 -U postgres aion < services/ingestion/migrations/001_archive.sql
+build:
+	go build -o bin/aion ./cli
+	go build -o bin/ingestion ./services/ingestion
+test:
+	test -z "$$(gofmt -l services/ingestion cli)"
+	go vet $(GO_PKGS)
+	python3 tests/boundaries.py
+	go test -race $(GO_PKGS)
+	go -C services/ingestion mod verify
+run: build
+	@set -a; . ./.env.archive; unset ADMIN_PASSWORD; exec bin/ingestion
+integration: build
+	bash tests/archive.sh
+.PHONY: audit
+audit: export GOTOOLCHAIN = go1.27.5
+audit:
+	go -C services/ingestion run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+	go -C cli run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...

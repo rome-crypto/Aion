@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object", "additionalProperties": false,
+  "required": ["event_id","schema_version","type","workspace_id","aggregate_id","sequence","correlation_id","occurred_at"],
+  "properties": {
+    "event_id": {"type":"string","format":"uuid"},
+    "schema_version": {"const":1},
+    "type": {"enum":["ConversationImported","MessageImported","MessageUpdated","ImportCompleted","ImportFailed"]},
+    "workspace_id": {"type":"string","format":"uuid"},
+    "aggregate_id": {"type":"string","format":"uuid"},
+    "sequence": {"type":"integer","minimum":1},
+    "correlation_id": {"type":"string","format":"uuid"},
+    "occurred_at": {"type":"string","format":"date-time"}
+  }
+}

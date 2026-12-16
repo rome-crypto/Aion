@@ -1,3 +1,3 @@
 # cli
 
-Go CLI planned; no executable yet.
+Go CLI: [local setup and commands](../docs/ARCHIVE.md).
